@@ -16,6 +16,7 @@ from types import FrameType
 from typing import Optional
 
 import requests
+from arc_agi import Arcade
 
 from agents import AVAILABLE_AGENTS, Swarm
 from agents.tracing import initialize as init_agentops
@@ -37,6 +38,36 @@ HEADERS = {
     "X-API-Key": os.getenv("ARC_API_KEY", ""),
     "Accept": "application/json",
 }
+
+
+def discover_games_from_api(root_url: str) -> list[str]:
+    full_games: list[str] = []
+    try:
+        with requests.Session() as session:
+            session.headers.update(HEADERS)
+            r = session.get(f"{root_url}/api/games", timeout=10)
+
+        if r.status_code == 200:
+            try:
+                full_games = [g["game_id"] for g in r.json()]
+            except (ValueError, KeyError) as e:
+                logger.error(f"Failed to parse games response: {e}")
+                logger.error(f"Response content: {r.text[:200]}")
+        else:
+            logger.error(f"API request failed with status {r.status_code}: {r.text[:200]}")
+
+    except requests.exceptions.RequestException as e:
+        logger.error(f"Failed to connect to API server: {e}")
+
+    return full_games
+
+
+def discover_games_from_local() -> list[str]:
+    try:
+        return [env.game_id for env in Arcade().get_environments()]
+    except Exception as e:
+        logger.error(f"Failed to discover local environments: {e}")
+        return []
 
 
 def run_agent(swarm: Swarm) -> None:
@@ -116,26 +147,12 @@ def main() -> None:
 
     print(f"{ROOT_URL}/api/games")
 
-    # Get the list of games from the API
-    full_games = []
-    try:
-        with requests.Session() as session:
-            session.headers.update(HEADERS)
-            r = session.get(f"{ROOT_URL}/api/games", timeout=10)
-
-        if r.status_code == 200:
-            try:
-                full_games = [g["game_id"] for g in r.json()]
-            except (ValueError, KeyError) as e:
-                logger.error(f"Failed to parse games response: {e}")
-                logger.error(f"Response content: {r.text[:200]}")
-        else:
-            logger.error(
-                f"API request failed with status {r.status_code}: {r.text[:200]}"
-            )
-
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Failed to connect to API server: {e}")
+    op_mode = os.getenv("OPERATION_MODE", "").strip().lower()
+    full_games = discover_games_from_api(ROOT_URL)
+    if not full_games and op_mode in ("offline", "normal"):
+        full_games = discover_games_from_local()
+        if full_games:
+            logger.info(f"Using local game list from {os.getenv('ENVIRONMENTS_DIR', 'environment_files')}")
 
     # For playback agents, we can derive the game from the recording filename
     if not full_games and args.agent and args.agent.endswith(".recording.jsonl"):

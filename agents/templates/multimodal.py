@@ -181,7 +181,7 @@ class MultiModalLLM(Agent):
     # MAX_ACTIONS = 100
     # MODEL: str = "google/gemini-3-pro-preview"
     MAX_ACTIONS = 40
-    MODEL: str = "gpt-4o-mini"
+    MODEL: str = os.getenv("MULTIMODAL_MODEL", "gpt-4o-mini")
     # MODEL: str = "nectarine-alpha-new-reasoning-effort-2025-07-25"
     # MODEL: str = "o3-high"
     REASONING_EFFORT: Optional[str] = None
@@ -319,7 +319,14 @@ class MultiModalLLM(Agent):
             # add a small delay before resetting after GAME_OVER to avoid timeout
             return GameAction.RESET
 
-        client = OpenAIClient(api_key=os.environ.get("OPENAI_SECRET_KEY", ""))
+        api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get(
+            "OPENAI_SECRET_KEY", ""
+        )
+        base_url = os.environ.get("OPENAI_BASE_URL")
+        if base_url:
+            client = OpenAIClient(api_key=api_key or "dummy", base_url=base_url)
+        else:
+            client = OpenAIClient(api_key=api_key)
         # client = OpenAIClient(
         #     base_url="https://openrouter.ai/api/v1",
         #     api_key=os.environ.get("OPEN_ROUTER_KEY", "")
