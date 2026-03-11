@@ -3,6 +3,8 @@ from typing import Type, cast
 from dotenv import load_dotenv
 
 from .agent import Agent, Playback
+from .local_multimodal_agent import LocalMultiModalAgent
+from .my_awesome_agent import MyAwesomeAgent
 from .recorder import Recorder
 from .swarm import Swarm
 from .templates.langgraph_functional_agent import LangGraphFunc, LangGraphTextOnly
@@ -30,6 +32,8 @@ for rec in Recorder.list():
 AVAILABLE_AGENTS["reasoningagent"] = ReasoningAgent
 
 __all__ = [
+    "LocalMultiModalAgent",
+    "MyAwesomeAgent",
     "Swarm",
     "Random",
     "LangGraphFunc",
